@@ -6,6 +6,9 @@
 MainMenu::MainMenu() {
     _menuItems = {
         &wifiMenu,
+#if defined(ARDUINO_M5STACK_CARDPUTER)
+        &bw16DiagnosticsMenu,
+#endif
         &bleMenu,
         &rfMenu,
         &nrf24Menu,

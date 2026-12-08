@@ -20,6 +20,9 @@
 #include "menu_items/ScriptsMenu.h"
 #include "menu_items/WifiMenu.h"
 #include "menu_items/WireToolsMenu.h"
+#if defined(ARDUINO_M5STACK_CARDPUTER)
+#include "menu_items/BW16DiagnosticsMenu.h"
+#endif
 class MainMenu {
 public:
     FileMenu fileMenu;
@@ -36,6 +39,9 @@ public:
     RFMenu rfMenu;
     ScriptsMenu scriptsMenu;
     WifiMenu wifiMenu;
+#if defined(ARDUINO_M5STACK_CARDPUTER)
+    BW16DiagnosticsMenu bw16DiagnosticsMenu;
+#endif
 #if !defined(LITE_VERSION)
     LoRaMenu loraMenu;
     EthernetMenu ethernetMenu;
