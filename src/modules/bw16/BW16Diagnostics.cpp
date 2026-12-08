@@ -64,6 +64,7 @@ void BW16Diagnostics::parse(const String& line) {
         }
         BW16AccessPoint ap;
         ap.ssid = fields.substring(p[0] + 1, p[1]);
+        ap.bssid = fields.substring(p[1] + 1, p[2]);
         ap.channel = fields.substring(p[2] + 1, p[3]).toInt();
         ap.security = fields.substring(p[3] + 1, p[4]).toInt();
         ap.rssi = fields.substring(p[4] + 1).toInt();
@@ -87,13 +88,14 @@ BW16Diagnostics::Result BW16Diagnostics::status(bool (*cancel)()) {
     return result;
 }
 
-BW16Diagnostics::Result BW16Diagnostics::scan(bool (*cancel)()) {
+BW16Diagnostics::Result BW16Diagnostics::scan(bool (*cancel)(), void (*progress)(uint32_t)) {
     if (!open()) return Result::InvalidPins;
     points_.clear();
     serial_.println("BRUCE:SCAN,5000");
     const uint32_t start = millis();
     uint32_t doneAt = 0;
     while (millis() - start < 8000) {
+        if (progress) progress(millis() - start);
         if (cancel && cancel()) { close(); return Result::Cancelled; }
         poll();
         if (failed_) { close(); return Result::Failed; }

@@ -5,7 +5,7 @@
 
 class BW16DiagnosticsMenu : public MenuItemInterface {
 public:
-    BW16DiagnosticsMenu() : MenuItemInterface("BW16 5GHz") {}
+    BW16DiagnosticsMenu() : MenuItemInterface("BW16 5G") {}
     void optionsMenu() override;
     void drawIcon(float scale) override;
     bool hasTheme() override { return false; }
@@ -15,6 +15,8 @@ public:
     }
 
 private:
+    bool scanNetworks(BW16Diagnostics& bw16);
+    void showAPDetails(const BW16AccessPoint& point);
     void showResults(const std::vector<BW16AccessPoint>& points);
 };
 #endif

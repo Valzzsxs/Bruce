@@ -1,9 +1,11 @@
 # BW16 diagnostics on Bruce 1.17
 
-The `bw16-cardputer-v1.17` branch adds a Cardputer menu called **BW16 5GHz** to
+The `bw16-cardputer-v1.17` branch adds a Cardputer menu called **BW16 5G** to
 the Bruce 1.17 source tree. It uses a bounded UART diagnostic driver at 115200
 baud, with the existing UART pin configuration. It supports module response
-checks and network scan results (SSID, channel, RSSI). It does not send
+checks, a scan progress bar, a reusable AP list, and read-only AP details
+(SSID, BSSID, channel, security, RSSI). The original 1.14 menu files under
+`extras/bw16/src/core/menu_items/` are kept unchanged for reference. It does not send
 deauthentication or other disruptive commands.
 
 The companion BW16 firmware must support the existing BRUCE UART diagnostic

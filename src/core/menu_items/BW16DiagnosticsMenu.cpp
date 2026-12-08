@@ -15,59 +15,96 @@ void showResult(BW16Diagnostics::Result r) {
         case BW16Diagnostics::Result::Cancelled: break;
     }
 }
+
+void scanProgress(uint32_t elapsed) {
+    const int width = tftWidth - 40;
+    const int y = tftHeight / 2 + 20;
+    if (width <= 4) return;
+    const uint32_t bounded = elapsed > 5000 ? 5000 : elapsed;
+    tft.drawRect(20, y, width, 10, bruceConfig.priColor);
+    tft.fillRect(22, y + 2, (width - 4) * bounded / 5000, 6, bruceConfig.secColor);
+}
 }
 
 void BW16DiagnosticsMenu::drawIcon(float scale) {
+    // Original 1.14 BW16 icon layout.
     clearIconArea();
-    int size = static_cast<int>(scale * 4);
-    if (size < 1) size = 1;
-    tft.setTextSize(size);
+    const int x = iconCenterX;
+    const int y = iconCenterY;
+    const int large = static_cast<int>(scale * 7.0f);
+    const int small = static_cast<int>(scale > 2.5f ? scale : 2.5f);
+    tft.setTextSize(large > 0 ? large : 1);
     tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-    tft.drawCentreString("5G", iconCenterX, iconCenterY - 4 * size, 1);
+    tft.drawCentreString("5G", x, y - static_cast<int>(15 * scale), 1);
+    tft.setTextSize(small);
+    tft.drawCentreString("Hz", x, y + static_cast<int>(10 * scale), 1);
 }
 
 void BW16DiagnosticsMenu::optionsMenu() {
     BW16Diagnostics bw16;
+    bool ready = false;
     for (;;) {
         bool back = false;
+        const String status = String(ready ? "Ready" : "Check BW16") +
+                              " | APs: " + String(bw16.results().size());
         std::vector<Option> menu = {
-            {"Module status", [&]() {
+            {"Scan Networks", [&]() { ready = scanNetworks(bw16); }},
+            {"Show AP List", [&]() { showResults(bw16.results()); }},
+            {"Module Status", [&]() {
                 drawMainBorderWithTitle("BW16 status");
-                showResult(bw16.status(cancelled));
+                const auto result = bw16.status(cancelled);
+                ready = result == BW16Diagnostics::Result::Ok;
+                showResult(result);
             }},
-            {"Scan networks", [&]() {
-                drawMainBorderWithTitle("Scanning BW16...");
-                const auto result = bw16.scan(cancelled);
-                if (result == BW16Diagnostics::Result::Ok) showResults(bw16.results());
-                else showResult(result);
+            {"UART Pins", [&]() {
+                setUARTPinsMenu(bruceConfigPins.uart_bus);
+                ready = false;
             }},
-            {"UART pins", [&]() { setUARTPinsMenu(bruceConfigPins.uart_bus); }},
             {"Back", [&]() { back = true; }}
         };
-        if (loopOptions(menu, MENU_TYPE_SUBMENU, "BW16 Diagnostics") == -1 || back || returnToMenu) break;
+        if (loopOptions(menu, MENU_TYPE_SUBMENU, status.c_str()) == -1 || back || returnToMenu) break;
     }
+}
+
+bool BW16DiagnosticsMenu::scanNetworks(BW16Diagnostics& bw16) {
+    drawMainBorderWithTitle("Scanning...");
+    tft.drawCentreString("Scanning...", tftWidth / 2, tftHeight / 2 - 20, 1);
+    const auto result = bw16.scan(cancelled, scanProgress);
+    if (result == BW16Diagnostics::Result::Ok) showResults(bw16.results());
+    else showResult(result);
+    return result == BW16Diagnostics::Result::Ok;
 }
 
 void BW16DiagnosticsMenu::showResults(const std::vector<BW16AccessPoint>& points) {
     if (points.empty()) {
-        displayInfo("No networks found", true);
+        displayInfo("No APs Found", true);
         return;
     }
     for (;;) {
         bool back = false;
         std::vector<Option> rows;
         for (const auto& point : points) {
-            String ssid = point.ssid.length() ? point.ssid : String("<hidden>");
-            const String title = ssid + " (" + String(point.rssi) + "dBm)";
-            rows.emplace_back(title, [point, ssid]() {
-                const String details = "CH " + String(point.channel) + " | RSSI " +
-                    String(point.rssi) + " dBm";
-                drawMainBorderWithTitle(ssid);
-                displayInfo(details, true);
-            });
+            const String ssid = point.ssid.length() ? point.ssid : String("<hidden>");
+            const String label = ssid + " (" + String(point.rssi) + ")";
+            rows.emplace_back(label, [this, point]() { showAPDetails(point); });
         }
         rows.emplace_back("Back", [&]() { back = true; });
-        if (loopOptions(rows, MENU_TYPE_SUBMENU, "BW16 networks") == -1 || back || returnToMenu) break;
+        if (loopOptions(rows, MENU_TYPE_SUBMENU, "Select AP") == -1 || back || returnToMenu) break;
     }
+}
+
+void BW16DiagnosticsMenu::showAPDetails(const BW16AccessPoint& point) {
+    const String ssid = point.ssid.length() ? point.ssid : String("<hidden>");
+    drawMainBorderWithTitle(ssid);
+    tft.setTextSize(1);
+    tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+    tft.setCursor(12, tftHeight / 3);
+    tft.println("Ch: " + String(point.channel));
+    tft.println("BSSID: " + point.bssid);
+    tft.println("Sec: " + String(point.security));
+    tft.println("RSSI: " + String(point.rssi) + " dBm");
+    tft.println("Press any key to return");
+    delay(200);
+    while (!check(AnyKeyPress)) delay(10);
 }
 #endif

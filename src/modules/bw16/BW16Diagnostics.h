@@ -7,6 +7,7 @@
 
 struct BW16AccessPoint {
     String ssid;
+    String bssid;
     int channel = 0;
     int rssi = 0;
     int security = 0;
@@ -17,7 +18,7 @@ public:
     enum class Result { Ok, InvalidPins, Timeout, Failed, Cancelled };
     ~BW16Diagnostics() { close(); }
     Result status(bool (*cancel)() = nullptr);
-    Result scan(bool (*cancel)() = nullptr);
+    Result scan(bool (*cancel)() = nullptr, void (*progress)(uint32_t) = nullptr);
     const std::vector<BW16AccessPoint>& results() const { return points_; }
 
 private:
