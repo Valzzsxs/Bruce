@@ -2,6 +2,19 @@
 #if defined(ARDUINO_M5STACK_CARDPUTER)
 #include <globals.h>
 #include <driver/gpio.h>
+#include <limits.h>
+
+namespace {
+int scanIndex(const String& fields, int end) {
+    int index = 0;
+    for (int i = 0; i < end; ++i) {
+        const int digit = fields[i] - '0';
+        if (digit < 0 || digit > 9 || index > (INT_MAX - digit) / 10) return -1;
+        index = index * 10 + digit;
+    }
+    return index;
+}
+}
 
 bool BW16Diagnostics::open() {
     const auto rx = bruceConfigPins.uart_bus.rx;
@@ -63,6 +76,7 @@ void BW16Diagnostics::parse(const String& line) {
             if (p[i] < 0) return;
         }
         BW16AccessPoint ap;
+        ap.index = scanIndex(fields, p[0]);
         ap.ssid = fields.substring(p[0] + 1, p[1]);
         ap.bssid = fields.substring(p[1] + 1, p[2]);
         ap.channel = fields.substring(p[2] + 1, p[3]).toInt();
@@ -72,6 +86,24 @@ void BW16Diagnostics::parse(const String& line) {
             points_.push_back(ap);
         }
     }
+}
+
+BW16Diagnostics::Result BW16Diagnostics::stopDeauth(const BW16AccessPoint& point) {
+    if (point.index < 0) return Result::Failed;
+    return sendStop(&point);
+}
+
+BW16Diagnostics::Result BW16Diagnostics::stopAllDeauths() { return sendStop(nullptr); }
+
+BW16Diagnostics::Result BW16Diagnostics::sendStop(const BW16AccessPoint* point) {
+    if (!open()) return Result::InvalidPins;
+    const String command = point ? String("BRUCE:DEAUTH_STOP,") + String(point->index)
+                                 : String("BRUCE:DEAUTH_STOP_ALL");
+    const size_t written = serial_.println(command);
+    serial_.flush();
+    close();
+    // The legacy module protocol does not guarantee a stop acknowledgement.
+    return written == command.length() + 2 ? Result::Ok : Result::Failed;
 }
 
 BW16Diagnostics::Result BW16Diagnostics::status(bool (*cancel)()) {

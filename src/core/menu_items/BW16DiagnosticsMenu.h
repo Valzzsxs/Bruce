@@ -17,6 +17,7 @@ public:
 private:
     bool scanNetworks(BW16Diagnostics& bw16);
     void showAPDetails(const BW16AccessPoint& point);
-    void showResults(const std::vector<BW16AccessPoint>& points);
+    void showResults(BW16Diagnostics& bw16);
+    void showAPMenu(BW16Diagnostics& bw16, const BW16AccessPoint& point);
 };
 #endif

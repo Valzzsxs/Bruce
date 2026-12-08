@@ -6,6 +6,18 @@
 namespace {
 bool cancelled() { return check(EscPress); }
 
+Option inactiveItem(const char* label) {
+    Option item(label, []() {});
+    item.enabled = false;
+    return item;
+}
+
+void showStopResult(BW16Diagnostics::Result result) {
+    if (result == BW16Diagnostics::Result::Ok) displayInfo("Stop command sent", true);
+    else if (result == BW16Diagnostics::Result::InvalidPins) displayError("Check UART pins", true);
+    else displayError("Stop not sent", true);
+}
+
 void showResult(BW16Diagnostics::Result r) {
     switch (r) {
         case BW16Diagnostics::Result::Ok: displaySuccess("BW16 replied", true); break;
@@ -49,7 +61,9 @@ void BW16DiagnosticsMenu::optionsMenu() {
                               " | APs: " + String(bw16.results().size());
         std::vector<Option> menu = {
             {"Scan Networks", [&]() { ready = scanNetworks(bw16); }},
-            {"Show AP List", [&]() { showResults(bw16.results()); }},
+            {"Show AP List", [&]() { showResults(bw16); }},
+            inactiveItem("Deauth All (off)"),
+            {"Stop All Deauths", [&]() { showStopResult(bw16.stopAllDeauths()); }},
             {"Module Status", [&]() {
                 drawMainBorderWithTitle("BW16 status");
                 const auto result = bw16.status(cancelled);
@@ -57,7 +71,10 @@ void BW16DiagnosticsMenu::optionsMenu() {
                 showResult(result);
             }},
             {"UART Pins", [&]() {
+                const auto oldPins = bruceConfigPins.uart_bus;
                 setUARTPinsMenu(bruceConfigPins.uart_bus);
+                if (oldPins.rx != bruceConfigPins.uart_bus.rx || oldPins.tx != bruceConfigPins.uart_bus.tx)
+                    bw16.clearResults();
                 ready = false;
             }},
             {"Back", [&]() { back = true; }}
@@ -70,12 +87,13 @@ bool BW16DiagnosticsMenu::scanNetworks(BW16Diagnostics& bw16) {
     drawMainBorderWithTitle("Scanning...");
     tft.drawCentreString("Scanning...", tftWidth / 2, tftHeight / 2 - 20, 1);
     const auto result = bw16.scan(cancelled, scanProgress);
-    if (result == BW16Diagnostics::Result::Ok) showResults(bw16.results());
+    if (result == BW16Diagnostics::Result::Ok) showResults(bw16);
     else showResult(result);
     return result == BW16Diagnostics::Result::Ok;
 }
 
-void BW16DiagnosticsMenu::showResults(const std::vector<BW16AccessPoint>& points) {
+void BW16DiagnosticsMenu::showResults(BW16Diagnostics& bw16) {
+    const auto& points = bw16.results();
     if (points.empty()) {
         displayInfo("No APs Found", true);
         return;
@@ -86,10 +104,26 @@ void BW16DiagnosticsMenu::showResults(const std::vector<BW16AccessPoint>& points
         for (const auto& point : points) {
             const String ssid = point.ssid.length() ? point.ssid : String("<hidden>");
             const String label = ssid + " (" + String(point.rssi) + ")";
-            rows.emplace_back(label, [this, point]() { showAPDetails(point); });
+            rows.emplace_back(label, [this, &bw16, point]() { showAPMenu(bw16, point); });
         }
         rows.emplace_back("Back", [&]() { back = true; });
         if (loopOptions(rows, MENU_TYPE_SUBMENU, "Select AP") == -1 || back || returnToMenu) break;
+    }
+}
+
+void BW16DiagnosticsMenu::showAPMenu(BW16Diagnostics& bw16, const BW16AccessPoint& point) {
+    const String ssid = point.ssid.length() ? point.ssid : String("<hidden>");
+    for (;;) {
+        bool back = false;
+        Option stop("Deauth Stop", [&]() { showStopResult(bw16.stopDeauth(point)); });
+        stop.enabled = point.index >= 0;
+        std::vector<Option> actions = {
+            {"AP Details", [&]() { showAPDetails(point); }},
+            inactiveItem("Deauth Start (off)"),
+            stop,
+            {"Back", [&]() { back = true; }}
+        };
+        if (loopOptions(actions, MENU_TYPE_SUBMENU, ssid.c_str()) == -1 || back || returnToMenu) break;
     }
 }
 

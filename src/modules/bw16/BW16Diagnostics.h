@@ -6,6 +6,7 @@
 #include <vector>
 
 struct BW16AccessPoint {
+    int index = -1; // BW16's scan identifier, independent of the displayed row.
     String ssid;
     String bssid;
     int channel = 0;
@@ -19,6 +20,9 @@ public:
     ~BW16Diagnostics() { close(); }
     Result status(bool (*cancel)() = nullptr);
     Result scan(bool (*cancel)() = nullptr, void (*progress)(uint32_t) = nullptr);
+    Result stopDeauth(const BW16AccessPoint& point);
+    Result stopAllDeauths();
+    void clearResults() { points_.clear(); }
     const std::vector<BW16AccessPoint>& results() const { return points_; }
 
 private:
@@ -32,6 +36,7 @@ private:
     std::vector<BW16AccessPoint> points_;
     bool open();
     void close();
+    Result sendStop(const BW16AccessPoint* point);
     void poll();
     void parse(const String& line);
 };
