@@ -143,3 +143,12 @@ BW16Diagnostics::Result BW16Diagnostics::scan(bool (*cancel)(), void (*progress)
     return result;
 }
 #endif
+
+// Original BW16 methods from 57846e6c3b, src/modules/bw16/BW16.cpp (reference only).
+// void BW16::deauthAll() {
+//     sendCommand("DEAUTH_ALL");
+// }
+//
+// void BW16::deauthStart(int index) {
+//     sendCommand("DEAUTH_START," + String(index));
+// }

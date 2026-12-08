@@ -142,3 +142,20 @@ void BW16DiagnosticsMenu::showAPDetails(const BW16AccessPoint& point) {
     while (!check(AnyKeyPress)) delay(10);
 }
 #endif
+
+// Original 1.14 menu callbacks from extras/bw16/src/core/menu_items/BW16Menu.cpp (reference only).
+//             {"Deauth All", [this]() {
+//                 bw16.deauthAll();
+//                 long start = millis();
+//                 while(millis() - start < 1000) {
+//                      bw16.loop();
+//                      delay(10);
+//                 }
+//                 displaySuccess("Deauth All Sent");
+//             }, false, bw16_tick, this},
+//
+//             {"Deauth Start", [this, index]() {
+//                 bw16.deauthStart(index);
+//                 displaySuccess("Deauth Started");
+//                 delay(500);
+//             }, false, bw16_tick, this},
