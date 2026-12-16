@@ -2527,6 +2527,8 @@ bool MultiConnectionAttack::jamAndConnect(NimBLEAddress target) {
     AutoCleanup cleanup([]() { BLEStateManager::deinitBLE(true); });
 
     if (!confirmAttack("Jam BLE while attempting exploit connection?")) return false;
+
+#if !defined(DISABLE_NRF24)
     showAttackProgress("Jam & Connect attack starting...", TFT_ORANGE);
 
     bool jamStarted = jamBLEAdvertisingChannels();
@@ -2537,10 +2539,21 @@ bool MultiConnectionAttack::jamAndConnect(NimBLEAddress target) {
 
     delay(300);
     showAttackProgress("Jamming active - attempting connection...", TFT_YELLOW);
+#else
+    // Board tanpa NRF24 (mis. ESP32-C5): tetap lakukan koneksi, tanpa jammer.
+    showAttackProgress("NRF24 not built in - connecting without jam...", TFT_YELLOW);
+#endif
 
     String connectionMethod = "";
     NimBLEClient *pClient = attemptConnectionWithStrategies(target, connectionMethod);
-    stopBLEJammer();
+
+#if !defined(DISABLE_NRF24)
+    // Hentikan jammer di semua jalur, termasuk saat koneksi gagal.
+    if (jamStarted) {
+        stopBLEJammer();
+        jamStarted = false;
+    }
+#endif
     delay(200);
 
     if (pClient) {
@@ -5191,7 +5204,14 @@ void showMemorySubMenu(NimBLEAddress target, SelectedDevice deviceInfo) {
 
 void showDoSSubMenu(NimBLEAddress target, SelectedDevice deviceInfo) {
     const char *options[] = {
-        "Connection Flood", "Advertising Spam", "Jam & Connect (NRF24)", "Protocol Fuzzer"
+        "Connection Flood",
+        "Advertising Spam",
+#if !defined(DISABLE_NRF24)
+        "Jam & Connect (NRF24)",
+#else
+        "Jam & Connect (no NRF24)",
+#endif
+        "Protocol Fuzzer"
     };
 
     int choice = showSubMenu("DoS Attacks", options, 4);
