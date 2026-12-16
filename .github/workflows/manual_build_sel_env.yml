@@ -31,6 +31,7 @@ on:
           - "elecrow-advance-35-s3"
           - "ES3C28P"
           - "esp32-c5"
+          - "waveshare-c5-zero"
           - "esp32-c5-tft"
           - "esp32-c5-tft-ST7789-170x320"
           - "esp32-c5-tft-ST7789-240x320"
