@@ -20,7 +20,9 @@
 #include "core/utils.h"
 #include "core/wifi/wifi_common.h"
 #include "fastpair_crypto.h"
+#ifndef DISABLE_NRF24
 #include "modules/NRF24/nrf_jammer_api.h"
+#endif
 #include <SD.h>
 #include <algorithm>
 #include <functional>
@@ -2474,6 +2476,7 @@ bool MultiConnectionAttack::advertisingSpam(std::vector<NimBLEAddress> targets) 
     return true;
 }
 
+#ifndef DISABLE_NRF24
 bool MultiConnectionAttack::nrf24JamAttack(int jamMode) {
     AutoCleanup cleanup([]() { BLEStateManager::deinitBLE(true); });
 
@@ -2518,6 +2521,7 @@ bool MultiConnectionAttack::nrf24JamAttack(int jamMode) {
     showAttackResult(false, "Failed to start BLE jamming");
     return false;
 }
+#endif
 
 bool MultiConnectionAttack::jamAndConnect(NimBLEAddress target) {
     AutoCleanup cleanup([]() { BLEStateManager::deinitBLE(true); });

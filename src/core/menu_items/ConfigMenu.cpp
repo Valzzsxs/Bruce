@@ -298,8 +298,12 @@ void ConfigMenu::pinsMenu() {
     while (true) {
         std::vector<Option> localOptions = {
             {"I2C Finder",     [this]() { find_i2c_addresses(); }                       },
+#ifndef DISABLE_RF
             {"CC1101 Pins",    [this]() { setSPIPinsMenu(bruceConfigPins.CC1101_bus); } },
+#endif
+#ifndef DISABLE_NRF24
             {"NRF24  Pins",    [this]() { setSPIPinsMenu(bruceConfigPins.NRF24_bus); }  },
+#endif
 #if !defined(LITE_VERSION)
             {"LoRa Pins",      [this]() { setSPIPinsMenu(bruceConfigPins.LoRa_bus); }   },
             {"ST25R3916 Pins", [this]() { setSPIPinsMenu(bruceConfigPins.ST25R_bus); }  },
@@ -351,13 +355,15 @@ void ConfigMenu::switchToUARTSerial() {
         sdcardSPI.end();
     }
 
-    // Check and resolve CC1101/NRF24 pin conflicts
+    // Check and resolve radio pin conflicts
+#if !defined(DISABLE_RF) || !defined(DISABLE_NRF24)
     if (bruceConfigPins.CC1101_bus.checkConflict(bruceConfigPins.uart_bus.rx) ||
         bruceConfigPins.CC1101_bus.checkConflict(bruceConfigPins.uart_bus.tx) ||
         bruceConfigPins.NRF24_bus.checkConflict(bruceConfigPins.uart_bus.rx) ||
         bruceConfigPins.NRF24_bus.checkConflict(bruceConfigPins.uart_bus.tx)) {
         AUX_SPI.end();
     }
+#endif
 
     // Configure UART pins and switch serial output
     pinMode(bruceConfigPins.uart_bus.rx, INPUT);

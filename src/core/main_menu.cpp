@@ -10,20 +10,28 @@ MainMenu::MainMenu() {
         &bw16Menu,
 #endif
         &bleMenu,
+#ifndef DISABLE_RF
         &rfMenu,
+#endif
+#ifndef DISABLE_NRF24
         &nrf24Menu,
+#endif
 #if !defined(LITE_VERSION)
         &loraMenu,
 #endif
-#if !defined(LITE_VERSION)
+#if !defined(LITE_VERSION) && !defined(DISABLE_FM)
         &fmMenu,
 #endif
+#ifndef DISABLE_IR
         &irMenu,
+#endif
 #if !defined(LITE_VERSION)
         &ethernetMenu,
 #endif
         &gpsMenu,
+#ifndef DISABLE_RFID
         &rfidMenu,
+#endif
         &fileMenu,
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
         &scriptsMenu,

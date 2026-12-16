@@ -5,14 +5,18 @@
 #include "modules/bjs_interpreter/interpreter.h"
 #include "modules/gps/wdgwars.h"
 #include "modules/gps/wigle.h"
+#ifndef DISABLE_IR
 #include "modules/ir/TV-B-Gone.h"
 #include "modules/ir/custom_ir.h"
+#endif
 #include "modules/others/audio.h"
 #if defined(HAS_SPEAKER)
 #include "modules/others/audio_player.h"
 #endif
 #include "modules/others/qrcode_menu.h"
+#ifndef DISABLE_RF
 #include "modules/rf/rf_send.h"
+#endif
 #include "mykeyboard.h" // using keyboard when calling rename
 #include "passwords.h"
 #include "scrollableTextArea.h"
@@ -746,6 +750,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
                                                      while (!check(AnyKeyPress))
                                                          vTaskDelay(10 / portTICK_PERIOD_MS);
                                                  }});
+#ifndef DISABLE_IR
             if (filepath.endsWith(".ir")) {
                 options.insert(options.begin(), {"IR Choose cmd", [&]() {
                                                      delay(200);
@@ -756,6 +761,8 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
                                                      txIrFile(&fs, filepath);
                                                  }});
             }
+#endif
+#ifndef DISABLE_RF
             if (filepath.endsWith(".sub"))
                 options.insert(options.begin(), {"Subghz Tx", [&]() {
                                                      delay(200);
@@ -763,6 +770,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
 
                                                      if (readSubFile(&fs, filepath, data)) txSubFile(data);
                                                  }});
+#endif
             if (filepath.endsWith(".csv")) {
                 options.insert(options.begin(), {"Wigle Upload", [&]() {
                                                      delay(200);

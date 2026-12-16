@@ -16,9 +16,13 @@
 #include "modules/gps/gps_tracker.h"
 #include "modules/gps/wardriving.h"
 #include "modules/pwnagotchi/pwnagotchi.h"
+#ifndef DISABLE_RF
 #include "modules/rf/rf_send.h"
+#endif
+#ifndef DISABLE_RFID
 #include "modules/rfid/PN532KillerTools.h"
 #include "modules/rfid/pn532ble.h"
+#endif
 #include "modules/wifi/sniffer.h"
 #ifdef SOC_USB_OTG_SUPPORTED
 #include "core/massStorage.h"
@@ -29,11 +33,15 @@ StartupApp::StartupApp() {
     _startupApps["Brucegotchi"] = []() { brucegotchi_start(); };
     _startupApps["Sniffer"] = []() { sniffer_setup(); };
     _startupApps["GPS Tracker"] = []() { GPSTracker(); };
+#ifndef DISABLE_RFID
     _startupApps["PN532 BLE"] = []() { Pn532ble(); };
     _startupApps["PN532 UART"] = []() { PN532KillerTools(); };
 #endif
+#endif
     _startupApps["Clock"] = []() { runClockLoop(); };
+#ifndef DISABLE_RF
     _startupApps["Custom SubGHz"] = []() { sendCustomRF(); };
+#endif
 #if defined(SOC_USB_OTG_SUPPORTED)
     _startupApps["Mass Storage"] = []() { MassStorage(); };
 #endif

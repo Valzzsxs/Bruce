@@ -162,9 +162,10 @@ void tft_logger::getBinLog(uint8_t *outBuffer, size_t &outSize) {
     outSize += pos;
 
     if (!log) return;
+    const int oldestLog = (logWriteIndex + MAX_LOG_ENTRIES - logCount) % MAX_LOG_ENTRIES;
     for (int i = 0; i < logCount; i++) {
-        if (log[i].data[0] != LOG_PACKET_HEADER) continue;
-        uint8_t *entry = log[i].data;
+        uint8_t *entry = log[(oldestLog + i) % MAX_LOG_ENTRIES].data;
+        if (entry[0] != LOG_PACKET_HEADER) continue;
         uint8_t fn = entry[2];
 
         if (fn == DRAWIMAGE) {

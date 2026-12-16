@@ -117,7 +117,8 @@
             </div>
             <div class="tiny" style="margin-top:8px">
               Arrows = Navigation • OK = Select • Back = ⟲ • Pg↑/Pg↓ • M = Long press<br>
-              keys: ←↑→↓ / Enter / Backspace / PageUp / PageDown / M • R = Reload
+              keys: ←↑→↓ / Enter / Backspace / PageUp / PageDown / M • R = Reload<br>
+              Screen images are not supported in Serial Navigator.
             </div>
           </div>
         </div>
@@ -164,7 +165,8 @@
     let keepReading = false;
 
     // Capture mode for "display dump"
-    let captureDump = null;  // {buffer: string}
+    let captureDump = null;  // {buffer: string, timeout: number}
+    let dumpInProgress = false;
     let autoReloadInterval = null; // periodic while navigator open
 	let rxBuffer = new Uint8Array();
 
@@ -268,14 +270,18 @@
             if (captureDump){
               captureDump.buffer += chunkText;
               if (captureDump.buffer.includes('[End of Dump]')){
-                const buf = captureDump.buffer;
+                const dump = captureDump;
+                const buf = dump.buffer;
                 captureDump = null;
+                clearTimeout(dump.timeout);
                 try {
                   const bytes = parseDumpToBytes(buf);
                   appendLog('← [display dump] '+ bytes.length +' bytes', 'var(--warn)');
                   await renderTFT(bytes);
                 } catch (e){
                   appendLog('fail parsing dump: ' + e.message, 'var(--err)');
+                } finally {
+                  dumpInProgress = false;
                 }
               }
             } else {
@@ -330,16 +336,15 @@
     ui.btnSave.addEventListener('click', saveLog);
 
     // ===== Navigator =====
-    function openNavigator(){
-      sendLine('display start');
-      sendLine('nav next');
-      sendLine('nav prev');
+    async function openNavigator(){
       ui.navBackdrop.classList.add('show');
       ui.navBackdrop.setAttribute('aria-hidden', 'false');
+      await sendLine('nav next');
+      await sendLine('nav prev');
+      setTimeout(triggerDump, 500);
       startAutoReload();
     }
     function closeNavigator(){
-      sendLine('display stop');
       ui.navBackdrop.classList.remove('show');
       ui.navBackdrop.setAttribute('aria-hidden', 'true');
       stopAutoReload();
@@ -354,8 +359,7 @@
       const dir = btn.getAttribute('data-dir');
       if (!dir) return;
       await sendLine('nav ' + dir.toLowerCase());
-      // 500ms after, dump screen data
-      // setTimeout(triggerDump, 500);
+      setTimeout(triggerDump, 500);
     });
 
     // Keyboard shortcuts while dialog open
@@ -381,9 +385,7 @@
     function startAutoReload(){
       stopAutoReload();
       const ms = parseInt(ui.autoReload.value||'0',10);
-      if (ms > 0 && ui.navBackdrop.classList.contains('show')){
-        autoReloadInterval = setInterval(triggerDump, ms);
-      }
+      if (ms > 0 && ui.navBackdrop.classList.contains('show')) autoReloadInterval = setInterval(triggerDump, ms);
     }
     function stopAutoReload(){
       if (autoReloadInterval){ clearInterval(autoReloadInterval); autoReloadInterval = null; }
@@ -395,7 +397,17 @@
 
     async function triggerDump(){
       if (!writer) { appendLog('\nConnect first.', 'var(--warn)'); return; }
-      captureDump = { buffer: '' };
+      if (dumpInProgress) return;
+      dumpInProgress = true;
+      captureDump = {
+        buffer: '',
+        timeout: setTimeout(() => {
+          if (!captureDump) return;
+          captureDump = null;
+          dumpInProgress = false;
+          appendLog('\nTimed out waiting for display dump.', 'var(--err)');
+        }, 5000)
+      };
       await sendLine('display dump');
       // readLoop will collect until [End of Dump] then call renderTFT
     }
@@ -510,6 +522,7 @@
       };
 
       let offset = 0;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       while (offset < data.length) {
         ctx.beginPath();
         if (data[offset] !== 0xAA) { console.warn("Invalid header at", offset); break; }
@@ -522,7 +535,7 @@
         ctx.fillStyle = "black";
         ctx.strokeStyle = "black";
         switch (fn) {
-          case 99: canvas.width = input.w; canvas.height = input.h;
+          case 99: canvas.width = input.w; canvas.height = input.h; break;
           case 0: ctx.fillStyle   = color565toCSS(input.fg); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillRect(0,0,canvas.width,canvas.height); break;
           case 1: ctx.strokeStyle = color565toCSS(input.fg); ctx.strokeRect(input.x,input.y,input.w,input.h); break;
           case 2: ctx.fillStyle   = color565toCSS(input.fg); ctx.clearRect(input.x,input.y,input.w,input.h); ctx.fillRect  (input.x,input.y,input.w,input.h); break;

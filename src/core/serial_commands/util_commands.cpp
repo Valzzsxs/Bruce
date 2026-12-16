@@ -7,6 +7,7 @@
 #include "core/bus_HAL.h"
 #include "modules/badusb_ble/ducky_typer.h"
 #include <globals.h>
+#include <cstdlib>
 
 uint32_t uptimeCallback(cmd *c) {
     // https://github.com/espressif/arduino-esp32/blob/66c9c0b1a6a36b85d27cdac0fb52098368de1a09/libraries/WebServer/examples/AdvancedWebServer/AdvancedWebServer.ino#L64
@@ -232,14 +233,14 @@ uint32_t navCallback(cmd *c) {
     Argument arg2 = cmd.getArgument("duration");
     String _dur = arg2.getValue();
     _dur.trim();
-    int dur = 1;
+    String nav = arg.getValue();
+    nav.trim();
+    int dur = nav == "menu" ? 500 : 1;
 
     if (_dur.length() > 0) {
         dur = arg2.getValue().toInt();
         if (dur < 0) dur = 1; // heavy fingers on the remote interface
     }
-    String nav = arg.getValue();
-    nav.trim();
 
     // Here send press response only to USB serial to avoid problems with BLE app
     if (nav == "next") {
@@ -260,6 +261,9 @@ uint32_t navCallback(cmd *c) {
     } else if (nav == "select" || nav == "sel") {
         Serial.println("Select Pressed");
         var = &SelPress;
+    } else if (nav == "menu") {
+        Serial.println("Menu Pressed");
+        var = &SelPress;
     } else if (nav == "nextpage") {
         Serial.println("Next Page Pressed");
         var = &NextPagePress;
@@ -269,10 +273,12 @@ uint32_t navCallback(cmd *c) {
     } else {
         serialDevice->println(
             "Unknown command, use: \n\"nav Next\" or \n\"nav Prev\" or \n\"nav Esc\" or \n\"nav Select\" or "
-            "\n\"nav Up\" or \n\"nav Down\" or \n\"nav NextPage\" or \n\"nav PrevPage\""
+            "\n\"nav Up\" or \n\"nav Down\" or \n\"nav NextPage\" or \n\"nav PrevPage\" or \n\"nav Menu\""
         );
         return false;
     }
+    bool previousLongPress = LongPress;
+    if (nav == "menu") LongPress = true;
     // wakeUpScreen(); // Do not wakeup screen if it is dimmed and using Remote control
     unsigned long tmp = millis();
     while (millis() <= tmp + dur) {
@@ -284,6 +290,7 @@ uint32_t navCallback(cmd *c) {
         }
         vTaskDelay(10 / portTICK_PERIOD_MS);
     }
+    if (nav == "menu") LongPress = previousLongPress;
     tmp = millis() - tmp;
     Serial.printf("and Released after %lums", tmp);
     optionsList();
@@ -331,7 +338,12 @@ uint32_t displayCallback(cmd *c) {
         if (tft.getLogging()) serialDevice->println("Display: Logging tft is ACTIVATED");
         else serialDevice->println("Display: Logging tft is DEACTIVATED");
     } else if (opt == "dump") {
-        uint8_t binData[MAX_LOG_ENTRIES * MAX_LOG_SIZE];
+        size_t bufferSize = MAX_LOG_ENTRIES * MAX_LOG_SIZE;
+        uint8_t *binData = static_cast<uint8_t *>(std::malloc(bufferSize));
+        if (!binData) {
+            serialDevice->println("ERROR: Not enough memory to dump display log");
+            return false;
+        }
         size_t binSize = 0;
         tft.getBinLog(binData, binSize);
 
@@ -342,6 +354,7 @@ uint32_t displayCallback(cmd *c) {
             serialDevice->printf("%02X ", binData[i]);
         }
         serialDevice->println("\n[End of Dump]");
+        std::free(binData);
     } else if (opt == "info") {
         serialDevice->println(
             TFT_WIDTH + String("x") + TFT_HEIGHT + String("x") + bruceConfigPins.rotation

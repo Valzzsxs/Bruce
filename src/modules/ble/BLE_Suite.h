@@ -438,7 +438,9 @@ public:
     bool advertisingSpam(std::vector<NimBLEAddress> targets);
     bool mitmAttackSingle(NimBLEAddress target);
     bool mitmAttack(std::vector<NimBLEAddress> targets);
+#ifndef DISABLE_NRF24
     bool nrf24JamAttack(int jamMode = 0);
+#endif
     bool jamAndConnect(NimBLEAddress target);
     void cleanup();
 
